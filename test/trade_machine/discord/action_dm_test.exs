@@ -111,7 +111,7 @@ defmodule TradeMachine.Discord.ActionDmTest do
       assert decline.url == "https://ex/decline"
     end
 
-    test "includes trade item fields when hydrated trade has majors" do
+    test "groups items for all teams in a 3-team trade request" do
       uid = Ecto.UUID.generate()
       tid = Ecto.UUID.generate()
 
@@ -120,8 +120,11 @@ defmodule TradeMachine.Discord.ActionDmTest do
       trade = %HydratedTrade{
         base
         | trade_id: tid,
+          recipients: ["Team Beta", "Team Gamma"],
           traded_majors: [
-            %{name: "Star Player", sender: "Team A", recipient: "Team B"}
+            %{name: "Player for Alpha", sender: "Team Gamma", recipient: "Team Alpha"},
+            %{name: "Player for Beta", sender: "Team Alpha", recipient: "Team Beta"},
+            %{name: "Player for Gamma", sender: "Team Beta", recipient: "Team Gamma"}
           ]
       }
 
@@ -150,8 +153,12 @@ defmodule TradeMachine.Discord.ActionDmTest do
                )
 
       embed = Process.get(:test_last_dm_embed)
-      assert Enum.any?(embed.fields, &(&1.name =~ "Team B"))
-      assert Enum.any?(embed.fields, &(&1.value =~ "Star Player"))
+
+      assert Enum.map(embed.fields, &{&1.name, &1.value}) == [
+               {"Receiving: Team Alpha", "• Player for Alpha from Team Gamma"},
+               {"Receiving: Team Beta", "• Player for Beta from Team Alpha"},
+               {"Receiving: Team Gamma", "• Player for Gamma from Team Beta"}
+             ]
     end
   end
 
