@@ -22,9 +22,11 @@ flowchart TB
             EspnTeamSync["EspnTeamSync"]
             EspnMlbPlayersSync["EspnMlbPlayersSync"]
             EmailWorkerProd["EmailWorker"]
+            DiscordWorkerProd["DiscordWorker"]
         end
         subgraph obanStaging [Oban.Staging]
             EmailWorkerStaging["EmailWorker"]
+            DiscordWorkerStaging["DiscordWorker"]
         end
         SyncLock["SyncLock"]
         SyncTracking["SyncTracking"]
@@ -60,6 +62,8 @@ flowchart TB
     EmailWorkerStaging --> Mailer
     EmailWorkerProd -->|user lookup| ProdSchema
     EmailWorkerStaging -->|user lookup| StagingSchema
+    DiscordWorkerProd -->|trade / user lookup| ProdSchema
+    DiscordWorkerStaging -->|trade / user lookup| StagingSchema
 
     MinorsSync -.-> SyncLock
     MinorsSync -.-> SyncTracking
@@ -108,10 +112,12 @@ There are two PostgreSQL repos and two Oban instances, one per environment:
 
 | Repo | DB Schema | Oban Instance | Queues |
 |---|---|---|---|
-| `TradeMachine.Repo.Production` | `public` (or `$PROD_SCHEMA`) | `Oban.Production` | `minors_sync`, `espn_sync`, `draft_sync`, `emails` |
-| `TradeMachine.Repo.Staging` | `staging` (or `$STAGING_SCHEMA`) | `Oban.Staging` | `emails` only |
+| `TradeMachine.Repo.Production` | `public` (or `$PROD_SCHEMA`) | `Oban.Production` | `minors_sync`, `espn_sync`, `draft_sync`, `emails`, `discord` |
+| `TradeMachine.Repo.Staging` | `staging` (or `$STAGING_SCHEMA`) | `Oban.Staging` | `emails`, `discord` |
 
-Cron jobs always run against **Production** only. The Staging Oban instance only processes emails enqueued by the TypeScript server when `APP_ENV=staging`.
+Cron jobs run against **Production** only. The Staging Oban instance processes
+email and Discord jobs enqueued by the TypeScript server for staging; a
+separate Elixir staging deployment is not required.
 
 ---
 
@@ -196,10 +202,11 @@ Syncs the full ESPN major league player pool to both databases. Runs after `Espn
 
 ### `EmailWorker` — `lib/trade_machine/jobs/email_worker.ex`
 
-Sends transactional emails. Enqueued by the TypeScript server when a user registers or requests a password reset.
+Sends transactional emails. The TypeScript server enqueues account and trade
+notification jobs, including requests created by the V3 trade builder.
 
 **What it does:**
-1. Reads the `email_type` and `data` (user ID) from job args
+1. Reads `email_type` and the corresponding account or trade job args
 2. Selects the repo based on `env` arg (`"production"` → Production repo, anything else → Staging)
 3. Looks up the user and renders + sends the appropriate email via Brevo
 
@@ -210,15 +217,32 @@ Sends transactional emails. Enqueued by the TypeScript server when a user regist
 | `"reset_password"` | Password reset link |
 | `"registration"` or `"registration_email"` | Welcome / registration confirmation |
 | `"test"` | Test email (dev use) |
+| `"trade_request"` | Trade proposal with accept / decline links |
+| `"trade_submit"` | Submit link for the creator after recipients accept |
+| `"trade_declined"` | Decline notification |
 
 > `"registration_email"` is the value sent by `ObanDAO.ts` in TradeMachineServer; `"registration"` is accepted as an alias for forward compatibility.
 
 **Reads from:** `TradeMachine.Repo.Production` or `TradeMachine.Repo.Staging` (based on `env`)
 **Writes to:** None
 **External deps:** Brevo (SendInBlue) via Swoosh
-**Enqueue args:** `{ "email_type": "...", "data": "<userId>", "env": "production"|"staging" }`
+**Account enqueue args:** `{ "email_type": "...", "data": "<userId>", "env": "production"|"staging" }`.
+Trade jobs instead include `trade_id`, `recipient_user_id`, `env`, and
+type-specific action URLs or flags; see `email_worker.ex` for their shapes.
 
 > **How jobs get enqueued:** The TypeScript server (`ObanDAO.ts`) inserts rows directly into the `oban_jobs` table via Prisma. The Elixir app picks them up from the `emails` queue. The `env` field tells the worker which database to use so the correct user record is found.
+
+### `DiscordWorker` — `lib/trade_machine/jobs/discord_worker.ex`
+
+Processes trade announcements and the `trade_request_dm`, `trade_submit_dm`,
+and `trade_declined_dm` action DMs on the `discord` queue. Trade action jobs
+carry the trade ID, recipient user ID, environment, and relevant action URLs;
+the worker loads the trade and recipient from the environment's repo. The
+server enqueues request notifications according to recipient preferences.
+
+For staging QA, trade emails go to the `STAGING_EMAIL` override, but Discord
+DMs use the recipient's Discord ID from the staging database and can reach real
+people. Use test Discord IDs and accounts.
 
 ---
 
