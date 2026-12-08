@@ -218,6 +218,24 @@ defmodule TradeMachine.Tracing.TraceContextTest do
         )
       end
     end
+
+    test "does not rerun a failing function when trace context is present" do
+      job_args = %{
+        "trace_context" => %{
+          "traceparent" => "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+        }
+      }
+
+      assert_raise RuntimeError, "test exception", fn ->
+        TraceContext.with_extracted_context(job_args, "test.span", %{}, fn ->
+          send(self(), :executed)
+          raise "test exception"
+        end)
+      end
+
+      assert_receive :executed
+      refute_receive :executed
+    end
   end
 
   describe "add_span_attributes/1" do

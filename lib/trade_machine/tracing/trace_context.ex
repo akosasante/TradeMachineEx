@@ -64,35 +64,21 @@ defmodule TradeMachine.Tracing.TraceContext do
             do: [{"tracestate", tracestate} | normalized_headers],
             else: normalized_headers
 
-        try do
-          # Extract context using the official OpenTelemetry propagation API
-          :otel_propagator_text_map.extract(normalized_headers)
-          Logger.debug("Context extracted using otel_propagator_text_map")
+        attributes =
+          try do
+            :otel_propagator_text_map.extract(normalized_headers)
+            Logger.debug("Context extracted using otel_propagator_text_map")
 
-          # Add debugging attributes for trace correlation
-          enhanced_attributes =
             Map.merge(span_attributes, %{
               "trace.distributed" => true,
               "trace.parent.traceparent" => traceparent,
               "trace.extracted_with" => "otel_propagator_text_map"
             })
+          rescue
+            error ->
+              Logger.error("Error in context extraction: #{inspect(error)}")
+              parsed_traceparent = parse_traceparent(trace_context)
 
-          # Create span within the extracted context
-          result =
-            Tracer.with_span span_name, enhanced_attributes do
-              fun.()
-            end
-
-          Logger.debug("Distributed span execution completed with context propagation")
-          result
-        rescue
-          error ->
-            Logger.error("Error in context extraction: #{inspect(error)}")
-
-            # Fallback to correlation attributes approach
-            parsed_traceparent = parse_traceparent(trace_context)
-
-            correlation_attributes =
               Map.merge(span_attributes, %{
                 "trace.distributed" => true,
                 "trace.parent.traceparent" => traceparent,
@@ -100,14 +86,10 @@ defmodule TradeMachine.Tracing.TraceContext do
                 "trace.parent.span_id" => parsed_traceparent.span_id,
                 "trace.extraction_error" => inspect(error)
               })
+          end
 
-            result =
-              Tracer.with_span span_name, correlation_attributes do
-                fun.()
-              end
-
-            Logger.info("Fallback span execution completed with correlation attributes")
-            result
+        Tracer.with_span span_name, attributes do
+          fun.()
         end
 
       {:error, reason} ->

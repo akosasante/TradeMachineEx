@@ -94,6 +94,9 @@ if config_env() == :prod do
       :data,
       :error,
       :job_id,
+      :trade_id,
+      :frontend_env,
+      :kind,
       :queue,
       :worker
     ]
@@ -115,6 +118,9 @@ else
       :data,
       :error,
       :job_id,
+      :trade_id,
+      :frontend_env,
+      :kind,
       :queue,
       :worker
     ]

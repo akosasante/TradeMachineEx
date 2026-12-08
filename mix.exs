@@ -59,10 +59,11 @@ defmodule TradeMachine.MixProject do
       {:nimble_csv, "~> 1.2"},
       {:nostrum, "~> 0.10", runtime: Mix.env() != :test},
       {:oban, "~> 2.19"},
+      # Start the exporter and its TLS dependencies before the SDK initializes its processor.
+      {:opentelemetry_exporter, "~> 1.9"},
       {:opentelemetry, "~> 1.6"},
       {:opentelemetry_api, "~> 1.4"},
       {:opentelemetry_ecto, "~> 1.2"},
-      {:opentelemetry_exporter, "~> 1.9"},
       {:opentelemetry_finch, "~> 0.2"},
       {:opentelemetry_oban, "~> 1.0"},
       {:phoenix, "~> 1.8"},

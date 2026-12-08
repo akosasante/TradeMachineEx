@@ -41,6 +41,28 @@ defmodule LogFormatterTest do
       assert decoded["user_id"] == "user-42"
     end
 
+    test "includes safe trade job correlation metadata" do
+      metadata = [
+        job_id: 123,
+        trade_id: "trade-42",
+        email_type: "trade_request",
+        frontend_env: "staging",
+        kind: "trade_request_dm"
+      ]
+
+      decoded =
+        :info
+        |> LogFormatter.format("msg", @timestamp, metadata)
+        |> String.trim()
+        |> Jason.decode!()
+
+      assert decoded["job_id"] == 123
+      assert decoded["trade_id"] == "trade-42"
+      assert decoded["email_type"] == "trade_request"
+      assert decoded["frontend_env"] == "staging"
+      assert decoded["kind"] == "trade_request_dm"
+    end
+
     test "formats mfa metadata" do
       metadata = [mfa: {MyModule, :my_func, 2}]
       result = LogFormatter.format(:info, "msg", @timestamp, metadata)

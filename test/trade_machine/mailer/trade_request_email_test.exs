@@ -142,15 +142,44 @@ defmodule TradeMachine.Mailer.TradeRequestEmailTest do
       assert String.contains?(email.text_body, "Team Alpha requested a trade with you:")
     end
 
-    test "uses multi-team title for 3+ team trade" do
+    test "renders a 3-team trade with items grouped by receiving team" do
       trade =
-        build_hydrated_trade(%{creator: "Team Alpha", recipients: ["Team Beta", "Team Gamma"]})
+        build_hydrated_trade(%{
+          creator: "Team Alpha",
+          recipients: ["Team Beta", "Team Gamma"],
+          traded_majors: [
+            %{name: "Player for Alpha", sender: "Team Gamma", recipient: "Team Alpha"},
+            %{name: "Player for Beta", sender: "Team Alpha", recipient: "Team Beta"},
+            %{name: "Player for Gamma", sender: "Team Beta", recipient: "Team Gamma"}
+          ]
+        })
 
       user = build_user()
 
       email = TradeRequestEmail.generate_email(trade, user, "http://a", "http://d", "staging")
 
       assert String.contains?(email.html_body, "Team Alpha requested a trade with you and others")
+      assert String.contains?(email.html_body, "Team Alpha would receive:")
+      assert String.contains?(email.html_body, "Player for Alpha from Team Gamma")
+      assert String.contains?(email.html_body, "Team Beta would receive:")
+      assert String.contains?(email.html_body, "Player for Beta from Team Alpha")
+      assert String.contains?(email.html_body, "Team Gamma would receive:")
+      assert String.contains?(email.html_body, "Player for Gamma from Team Beta")
+
+      assert String.contains?(
+               email.text_body,
+               "Team Alpha would receive:\n  - Player for Alpha from Team Gamma"
+             )
+
+      assert String.contains?(
+               email.text_body,
+               "Team Beta would receive:\n  - Player for Beta from Team Alpha"
+             )
+
+      assert String.contains?(
+               email.text_body,
+               "Team Gamma would receive:\n  - Player for Gamma from Team Beta"
+             )
     end
 
     test "includes player names from traded_majors in email body" do
