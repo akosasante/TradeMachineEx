@@ -83,7 +83,8 @@ defmodule TradeMachine.Jobs.DiscordWorker do
         Logger.info("Processing Discord trade_request_dm",
           job_id: job_id,
           trade_id: trade_id,
-          recipient_user_id: recipient_user_id
+          recipient_user_id: recipient_user_id,
+          frontend_env: env
         )
 
         result =
@@ -181,8 +182,8 @@ defmodule TradeMachine.Jobs.DiscordWorker do
     )
   end
 
-  def perform(%Oban.Job{id: job_id, args: args}) do
-    Logger.error("Invalid Discord job args", job_id: job_id, args: inspect(args))
+  def perform(%Oban.Job{id: job_id}) do
+    Logger.error("Invalid Discord job args", job_id: job_id)
     {:error, :invalid_args}
   end
 

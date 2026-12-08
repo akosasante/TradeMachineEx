@@ -7,7 +7,7 @@ defmodule TradeMachine.Jobs.EmailWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{id: job_id, args: args}) do
-    Logger.info("🚀 EmailWorker.perform called", job_id: job_id, args: args)
+    Logger.info("🚀 EmailWorker.perform called", job_id: job_id)
 
     # Build base span attributes, adding user.id (OTel semantic convention) when present
     # so this span can be found via Tempo TraceQL: { .user.id = "X" }
@@ -236,11 +236,11 @@ defmodule TradeMachine.Jobs.EmailWorker do
   end
 
   # Fallback for jobs without required fields
-  defp execute_email_job(args) do
-    error_msg = "Invalid email job args: #{inspect(args)}"
+  defp execute_email_job(_args) do
+    error_msg = "Invalid email job args"
 
     TraceContext.add_span_attributes(%{
-      "email.error.invalid_args" => inspect(args)
+      "email.error.invalid_args" => true
     })
 
     TraceContext.record_exception(%RuntimeError{message: error_msg})

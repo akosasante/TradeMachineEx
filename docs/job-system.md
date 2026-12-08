@@ -119,6 +119,10 @@ Cron jobs run against **Production** only. The Staging Oban instance processes
 email and Discord jobs enqueued by the TypeScript server for staging; a
 separate Elixir staging deployment is not required.
 
+Notification worker logs include job and trade correlation fields where
+available. Job arguments can contain action-link tokens and must not be logged
+or added to span attributes; an enqueued job is not proof of delivery.
+
 ---
 
 ## Job Details
@@ -263,3 +267,6 @@ people. Use test Discord IDs and accounts.
 The TypeScript server enqueues jobs for the Elixir app by inserting rows directly into the `oban_jobs` table via Prisma (`TradeMachineServer/src/DAO/v2/ObanDAO.ts`). The Elixir app picks them up from the appropriate queue.
 
 Trace context (W3C `traceparent` / `tracestate`) is propagated from the TypeScript server into job args, allowing end-to-end distributed tracing across the TypeScript request → Oban job boundary.
+The OTLP exporter must start before the OpenTelemetry SDK so its TLS dependencies
+are ready when the batch processor initializes. The exporter startup test verifies
+that a fresh application can send a span to a local OTLP receiver.

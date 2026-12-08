@@ -51,6 +51,21 @@ defmodule LogFormatter do
         :user_id when is_binary(value) or is_integer(value) ->
           Map.put(acc, :user_id, value)
 
+        :job_id when is_integer(value) ->
+          Map.put(acc, :job_id, value)
+
+        :trade_id when is_binary(value) ->
+          Map.put(acc, :trade_id, value)
+
+        :email_type when is_binary(value) ->
+          Map.put(acc, :email_type, value)
+
+        :frontend_env when is_binary(value) ->
+          Map.put(acc, :frontend_env, value)
+
+        :kind when is_binary(value) ->
+          Map.put(acc, :kind, value)
+
         :mfa when is_tuple(value) ->
           {module, function, arity} = value
           Map.put(acc, :mfa, "#{module}.#{function}/#{arity}")
